@@ -362,6 +362,8 @@ a:hover { color: var(--rust-deep); }
     .month.archived .event .date .d { font-size: 30px; }
     .month.archived .event .t h3 { font-size: 19px; }
     .month.archived .event .t p { font-size: 12.5px; }
+    /* An opened finished month takes the full width so its events have room */
+    .month.archived:has(details[open]) { float: none; width: auto; clear: both; }
     @media (max-width: 760px) {
       .month.archived { float: none; width: auto; }
     }
