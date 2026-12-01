@@ -140,7 +140,7 @@ const KEY = 'troopnews.v1';
 const SAMPLE = {
   date: '',
   banner: 'Troop Meeting - 6:30-8:00pm',
-  logo: '',
+  logo: 'https://westoncubscouts157.com/images/troop-logo.png',
   sections: [
     {col:'left', title:'This Week\'s Meeting', body:'What the PLC has planned for this meeting.'},
     {col:'left', title:'Reminders', body:'**Reminder:** Please attend Troop meetings in Class A uniforms.'},
@@ -156,6 +156,7 @@ const SAMPLE = {
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { state = null; }
 if (!state) state = JSON.parse(JSON.stringify(SAMPLE));
+if (!state.logo) state.logo = SAMPLE.logo;
 
 const $ = id => document.getElementById(id);
 const F = 'font-family:Helvetica,Arial,sans-serif;';
