@@ -196,7 +196,7 @@ function buildEmail(preview){
   let cols = '';
   const blue = list => box('#003F87', sectionsHtml(list));
   if (left.length && right.length) {
-    const col = list => `<div style="display:inline-block;width:100%;max-width:291px;vertical-align:top;"><div style="padding:9px;">${blue(list)}</div></div>`;
+    const col = list => `<div style="display:inline-block;width:100%;min-width:50%;max-width:100%;width:calc(250000px - 50000%);vertical-align:top;"><div style="padding:9px;">${blue(list)}</div></div>`;
     cols = `<tr><td align="center" style="padding:0 9px;font-size:0;">${col(left)}${col(right)}</td></tr>`;
   } else if (left.length || right.length) {
     cols = `<tr><td style="padding:9px 18px;">${blue(left.length?left:right)}</td></tr>`;
