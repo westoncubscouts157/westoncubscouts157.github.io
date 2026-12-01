@@ -195,9 +195,14 @@ function buildEmail(preview){
   }
   let cols = '';
   const blue = list => box('#003F87', sectionsHtml(list));
-  [left, right].forEach(list => {
-    if (list.length) cols += `<tr><td width="100%" style="width:100%;padding:9px 18px;">${blue(list)}</td></tr>`;
-  });
+  if (left.length && right.length) {
+    const col = list => `<div style="flex:1 1 264px;flex-grow:1;flex-shrink:1;flex-basis:264px;padding:9px;">${blue(list)}</div>`;
+    cols = `<tr><td width="100%" style="width:100%;padding:0 9px;"><div style="display:flex;flex-wrap:wrap;width:100%;">${col(left)}${col(right)}</div></td></tr>`;
+  } else {
+    [left, right].forEach(list => {
+      if (list.length) cols += `<tr><td width="100%" style="width:100%;padding:9px 18px;">${blue(list)}</td></tr>`;
+    });
+  }
   const items = (state.schedule||'').split('\n').map(s=>s.trim()).filter(Boolean);
   const schedTitle = state.scheduleLink
     ? `Future <a href="${esc(state.scheduleLink)}" target="_blank" style="color:#ceab21;text-decoration:underline;">Schedule</a>`
