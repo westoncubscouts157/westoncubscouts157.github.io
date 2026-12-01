@@ -170,7 +170,7 @@ function fmt(text, linkColor){
   return h.replace(/\n/g, '<br>');
 }
 function box(bg, inner){
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr><td bgcolor="${bg}" style="background-color:${bg};padding:18px;color:#F2F2F2;${F}font-size:12px;line-height:150%;">${inner}</td></tr></table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td width="100%" bgcolor="${bg}" style="width:100%;background-color:${bg};padding:18px;color:#F2F2F2;${F}font-size:12px;line-height:150%;">${inner}</td></tr></table>`;
 }
 function sectionsHtml(list){
   return list.map(s => `<div style="${F}font-size:16px;font-weight:bold;line-height:130%;color:#F2F2F2;margin:0 0 4px 0;">${esc(s.title)}</div><div style="${F}font-size:12px;line-height:150%;color:#F2F2F2;">${fmt(s.body,'#ceab21')}</div>`)
@@ -195,12 +195,9 @@ function buildEmail(preview){
   }
   let cols = '';
   const blue = list => box('#003F87', sectionsHtml(list));
-  if (left.length && right.length) {
-    const col = list => `<div style="display:inline-block;width:100%;min-width:50%;max-width:100%;width:calc(250000px - 50000%);vertical-align:top;"><div style="padding:9px;">${blue(list)}</div></div>`;
-    cols = `<tr><td align="center" style="padding:0 9px;font-size:0;">${col(left)}${col(right)}</td></tr>`;
-  } else if (left.length || right.length) {
-    cols = `<tr><td style="padding:9px 18px;">${blue(left.length?left:right)}</td></tr>`;
-  }
+  [left, right].forEach(list => {
+    if (list.length) cols += `<tr><td width="100%" style="width:100%;padding:9px 18px;">${blue(list)}</td></tr>`;
+  });
   const items = (state.schedule||'').split('\n').map(s=>s.trim()).filter(Boolean);
   const schedTitle = state.scheduleLink
     ? `Future <a href="${esc(state.scheduleLink)}" target="_blank" style="color:#ceab21;text-decoration:underline;">Schedule</a>`
