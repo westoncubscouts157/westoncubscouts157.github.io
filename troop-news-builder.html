@@ -186,7 +186,10 @@ function buildEmail(preview){
   const left = state.sections.filter(s => s.col !== 'right' && (s.title||s.body));
   const right = state.sections.filter(s => s.col === 'right' && (s.title||s.body));
   let logo = '';
-  if (preview) {
+  if (preview && state.logo) {
+    const src = state.logo === SAMPLE.logo ? 'images/troop-logo.png' : state.logo;
+    logo = `<tr><td align="center" style="padding:18px 18px 0;"><img src="${esc(src)}" width="90" alt="Troop 157" style="display:block;width:90px;height:auto;border:0;margin:0 auto;"></td></tr>`;
+  } else if (preview) {
     logo = `<tr><td align="center" style="padding:18px 18px 0;"><div style="width:90px;height:90px;border-radius:50%;border:2px dashed #b8c2d1;color:#6b7686;${F}font-size:12px;display:flex;align-items:center;justify-content:center;margin:0 auto;">Logo</div></td></tr>`;
   } else if (state.logo) {
     logo = `<tr><td align="center" style="padding:18px 18px 0;"><img src="${esc(state.logo)}" width="90" alt="Troop 157" style="display:block;width:90px;height:auto;border:0;margin:0 auto;"></td></tr>`;
