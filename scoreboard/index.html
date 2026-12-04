@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hoops Scorekeeper</title>
+<meta name="description" content="Simple scorekeeper and game clock for kids' basketball.">
+<meta name="theme-color" content="#11141c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scoreboard">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --bg: #11141c;
+    --panel: #1b202b;
+    --panel-2: #252b38;
+    --ink: #f3f4f7;
+    --ink-2: #a3a9b7;
+    --ink-3: #6b7282;
+    --clock: #ffb020;
+    --clock-stopped: #ff5a4e;
+    --home: #3b82f6;
+    --home-soft: #1d3157;
+    --away: #f2662b;
+    --away-soft: #4e2717;
+    --go: #22a35a;
+    --stop: #d6372c;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+  button {
+    font: inherit; color: inherit; border: 0; cursor: pointer;
+    background: var(--panel-2); border-radius: 12px;
+    transition: transform .06s ease, filter .06s ease;
+  }
+  button:active { transform: scale(0.96); filter: brightness(1.25); }
+  button:disabled { opacity: .35; pointer-events: none; }
+
+  .app {
+    min-height: 100%;
+    display: flex; flex-direction: column; gap: 10px;
+    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px)
+             calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
+    max-width: 900px; margin: 0 auto;
+  }
+
+  /* --- top bar --- */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .period { display: flex; align-items: center; gap: 6px; }
+  .period button { width: 40px; height: 40px; font-size: 20px; font-weight: 700; }
+  .period .label { min-width: 64px; text-align: center; font-weight: 800; font-size: 22px; letter-spacing: .02em; }
+  .menu-btn { height: 40px; padding: 0 14px; font-weight: 600; font-size: 15px; color: var(--ink-2); }
+
+  /* --- clock --- */
+  .clock-wrap {
+    background: var(--panel); border-radius: var(--radius);
+    padding: 10px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .clock {
+    font-size: clamp(64px, 22vw, 120px); line-height: 1; font-weight: 800;
+    color: var(--clock-stopped); letter-spacing: -0.02em; padding: 0 8px;
+    background: none;
+  }
+  .clock.running { color: var(--clock); }
+  .clock-hint { font-size: 12px; color: var(--ink-3); margin-top: -6px; }
+  .startstop {
+    width: 100%; height: 64px; font-size: 24px; font-weight: 800; letter-spacing: .04em;
+    background: var(--go); color: #fff;
+  }
+  .startstop.running { background: var(--stop); }
+
+  /* --- teams --- */
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .team {
+    background: var(--panel); border-radius: var(--radius);
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    border-top: 5px solid var(--c);
+  }
+  .team.home { --c: var(--home); --soft: var(--home-soft); }
+  .team.away { --c: var(--away); --soft: var(--away-soft); }
+  .team-name {
+    background: none; font-size: 17px; font-weight: 700; padding: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  }
+  .team-name::after { content: " ✎"; color: var(--ink-3); font-size: 13px; font-weight: 400; }
+  .score {
+    font-size: clamp(64px, 20vw, 110px); font-weight: 800; line-height: 1; text-align: center;
+    padding: 2px 0 6px;
+  }
+  .score.bump { animation: bump .25s ease; }
+  @keyframes bump { 40% { transform: scale(1.12); color: var(--c); } }
+  .add { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .add button {
+    height: 60px; font-size: 26px; font-weight: 800; background: var(--c); color: #fff;
+  }
+  .add button small { font-size: 14px; font-weight: 600; opacity: .85; margin-left: 4px; }
+  .sub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sub button { height: 40px; font-size: 15px; font-weight: 700; background: var(--soft); color: var(--ink-2); }
+
+  /* --- undo + log --- */
+  .undo {
+    height: 60px; font-size: 20px; font-weight: 800; background: #e9eaee; color: #11141c;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .undo .what { font-weight: 600; font-size: 15px; color: #4a5060; }
+  .log { background: var(--panel); border-radius: var(--radius); padding: 8px 12px; font-size: 14px; color: var(--ink-2); }
+  .log h2 { margin: 2px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 700; }
+  .log ol { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow-y: auto; }
+  .log li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid #2a3040; }
+  .log li:first-child { border-top: 0; }
+  .log .t { color: var(--ink-3); min-width: 74px; }
+  .log .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .log .empty { color: var(--ink-3); font-style: italic; padding: 4px 0; }
+
+  /* --- modal --- */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modal.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 520px; background: var(--panel); border-radius: 20px 20px 0 0;
+    padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); display: flex; flex-direction: column; gap: 14px;
+  }
+  .sheet h3 { margin: 0; font-size: 18px; }
+  .sheet .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sheet .row span { color: var(--ink-2); }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { width: 44px; height: 44px; font-size: 22px; font-weight: 700; }
+  .stepper output { min-width: 52px; text-align: center; font-size: 22px; font-weight: 700; }
+  .sheet .wide { height: 52px; font-size: 17px; font-weight: 700; }
+  .sheet .primary { background: var(--home); color: #fff; }
+  .sheet .danger { background: var(--stop); color: #fff; }
+  .sheet input[type=text] {
+    font: inherit; font-size: 20px; padding: 12px; border-radius: 12px; border: 2px solid var(--panel-2);
+    background: var(--bg); color: var(--ink); width: 100%; -webkit-user-select: text; user-select: text;
+  }
+  .toast {
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); transform: translateX(-50%);
+    background: var(--clock-stopped); color: #fff; font-weight: 800; padding: 10px 18px; border-radius: 999px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Landscape phone / iPad: put the clock beside the teams */
+  @media (orientation: landscape) and (min-width: 700px) {
+    .app { display: grid; grid-template-columns: 1fr 1.6fr; grid-auto-rows: min-content; align-content: start; }
+    .top { grid-column: 1 / -1; }
+    .clock-wrap { grid-column: 1; grid-row: 2; }
+    .teams { grid-column: 2; grid-row: 2 / span 3; }
+    .undo { grid-column: 1; grid-row: 3; }
+    .log { grid-column: 1; grid-row: 4; }
+  }
+  /* Landscape phone: short screen, so tighten everything and hide the log */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .app { gap: 8px; padding-top: calc(env(safe-area-inset-top) + 6px); }
+    .top .period button, .menu-btn { height: 34px; }
+    .clock { font-size: 64px; }
+    .clock-hint { display: none; }
+    .clock-wrap { padding: 8px; gap: 8px; }
+    .startstop { height: 54px; }
+    .log { display: none; }
+    .team { padding: 8px; gap: 6px; }
+    .team-name { font-size: 15px; padding: 0; }
+    .score { font-size: 56px; padding: 0; }
+    .add { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .add button { height: 58px; font-size: 22px; }
+    .add button small { font-size: 12px; margin-left: 2px; }
+    .sub button { height: 34px; }
+    .undo { height: 54px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="period">
+      <button id="prevPeriod" aria-label="Previous period">‹</button>
+      <div class="label num" id="periodLabel">Q1</div>
+      <button id="nextPeriod" aria-label="Next period">›</button>
+    </div>
+    <button class="menu-btn" id="menuBtn">Game ▾</button>
+  </div>
+
+  <section class="clock-wrap">
+    <button class="clock num" id="clock" aria-label="Game clock, tap to set">8:00</button>
+    <div class="clock-hint" id="clockHint">Tap the time to change it</div>
+    <button class="startstop" id="startStop">START</button>
+  </section>
+
+  <section class="teams">
+    <div class="team home" data-team="0">
+      <button class="team-name" data-rename="0">Home</button>
+      <div class="score num" id="score0">0</div>
+      <div class="add">
+        <button data-team="0" data-pts="2">+2</button>
+        <button data-team="0" data-pts="3">+3</button>
+        <button data-team="0" data-pts="1">+1<small>FT</small></button>
+      </div>
+      <div class="sub">
+        <button data-team="0" data-pts="-2">−2</button>
+        <button data-team="0" data-pts="-3">−3</button>
+        <button data-team="0" data-pts="-1">−FT</button>
+      </div>
+    </div>
+    <div class="team away" data-team="1">
+      <button class="team-name" data-rename="1">Away</button>
+      <div class="score num" id="score1">0</div>
+      <div class="add">
+        <button data-team="1" data-pts="2">+2</button>
+        <button data-team="1" data-pts="3">+3</button>
+        <button data-team="1" data-pts="1">+1<small>FT</small></button>
+      </div>
+      <div class="sub">
+        <button data-team="1" data-pts="-2">−2</button>
+        <button data-team="1" data-pts="-3">−3</button>
+        <button data-team="1" data-pts="-1">−FT</button>
+      </div>
+    </div>
+  </section>
+
+  <button class="undo" id="undo" disabled>↶ UNDO <span class="what" id="undoWhat"></span></button>
+
+  <section class="log">
+    <h2>Scoring log</h2>
+    <ol id="log"></ol>
+  </section>
+</div>
+
+<!-- Set clock -->
+<div class="modal" id="clockModal">
+  <div class="sheet">
+    <h3>Set clock</h3>
+    <div class="row"><span>Minutes</span>
+      <div class="stepper"><button data-step="m-">−</button><output class="num" id="setMin">8</output><button data-step="m+">+</button></div>
+    </div>
+    <div class="row"><span>Seconds</span>
+      <div class="stepper"><button data-step="s-">−</button><output class="num" id="setSec">00</output><button data-step="s+">+</button></div>
+    </div>
+    <button class="wide primary" id="clockSave">Set time</button>
+    <button class="wide" id="clockFull">Reset to full period</button>
+    <button class="wide" data-close>Cancel</button>
+  </div>
+</div>
+
+<!-- Rename -->
+<div class="modal" id="nameModal">
+  <div class="sheet">
+    <h3>Team name</h3>
+    <input type="text" id="nameInput" maxlength="20" autocomplete="off" autocapitalize="words">
+    <button class="wide primary" id="nameSave">Save</button>
+    <button class="wide" data-close>Cancel</button>
+  </div>
+</div>
+
+<!-- Game menu -->
+<div class="modal" id="menuModal">
+  <div class="sheet">
+    <h3>Game settings</h3>
+    <div class="row"><span>Minutes per period</span>
+      <div class="stepper"><button data-cfg="len-">−</button><output class="num" id="cfgLen">8</output><button data-cfg="len+">+</button></div>
+    </div>
+    <div class="row"><span>Periods</span>
+      <div class="stepper"><button data-cfg="per-">−</button><output class="num" id="cfgPer">4</output><button data-cfg="per+">+</button></div>
+    </div>
+    <div class="row"><span>Buzzer sound at 0:00</span>
+      <div class="stepper"><button id="cfgBuzz" style="width:auto;padding:0 16px;font-size:16px">On</button></div>
+    </div>
+    <button class="wide danger" id="newGame">New game (clear scores)</button>
+    <button class="wide" data-close>Done</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = "hoops-scorekeeper-v1";
+  const $ = (id) => document.getElementById(id);
+
+  const fresh = (cfg) => {
+    const len = cfg?.len ?? 8, per = cfg?.per ?? 4;
+    return {
+      names: cfg?.names ?? ["Home", "Away"],
+      scores: [0, 0],
+      len, per, buzz: cfg?.buzz ?? true,
+      period: 1,
+      remaining: len * 60000, // ms left when clock last stopped
+      startedAt: null,        // epoch ms when started, null if stopped
+      history: [],            // {team, pts, period, clock}
+    };
+  };
+
+  let S;
+  try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { S = fresh(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  // ---------- clock ----------
+  const timeLeft = () => S.startedAt == null ? S.remaining : Math.max(0, S.remaining - (Date.now() - S.startedAt));
+  const fmt = (ms) => {
+    if (ms < 60000 && ms > 0) { // under a minute: show tenths
+      const t = Math.ceil(ms / 100) / 10;
+      return t.toFixed(1);
+    }
+    const s = Math.ceil(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+  const periodName = (p) => p <= S.per ? (S.per === 4 ? "Q" : S.per === 2 ? "H" : "P") + p : "OT" + (p - S.per > 1 ? p - S.per : "");
+
+  function start() {
+    if (S.startedAt != null) return;
+    if (S.remaining <= 0) { toast("Clock is at 0 — tap › for next period"); return; }
+    S.startedAt = Date.now(); save(); wake(true); unlockAudio(); render();
+  }
+  function stop() {
+    if (S.startedAt == null) return;
+    S.remaining = timeLeft(); S.startedAt = null; save(); render();
+  }
+
+  // ---------- scoring ----------
+  function score(team, pts) {
+    if (S.scores[team] + pts < 0) { toast("Score can't go below 0"); return; }
+    S.scores[team] += pts;
+    S.history.push({ team, pts, period: S.period, clock: fmt(timeLeft()) });
+    save(); render(team);
+  }
+  function undo() {
+    const last = S.history.pop();
+    if (!last) return;
+    S.scores[last.team] -= last.pts;
+    save(); render(last.team);
+    toast("Undid " + describe(last));
+  }
+  const describe = (h) => S.names[h.team] + " " + (h.pts > 0 ? "+" : "−") + Math.abs(h.pts) + (Math.abs(h.pts) === 1 ? " FT" : "");
+
+  // ---------- rendering ----------
+  let lastShown = "";
+  function render(bumpTeam) {
+    $("periodLabel").textContent = periodName(S.period);
+    $("prevPeriod").disabled = S.period <= 1;
+    const running = S.startedAt != null;
+    $("clock").classList.toggle("running", running);
+    $("clockHint").textContent = running ? "Clock running" : "Tap the time to change it";
+    const ss = $("startStop");
+    ss.textContent = running ? "STOP" : "START";
+    ss.classList.toggle("running", running);
+    tick();
+    for (const t of [0, 1]) {
+      $("score" + t).textContent = S.scores[t];
+      document.querySelector(`[data-rename="${t}"]`).textContent = S.names[t];
+    }
+    if (bumpTeam != null) {
+      const el = $("score" + bumpTeam);
+      el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+    }
+    const last = S.history[S.history.length - 1];
+    $("undo").disabled = !last;
+    $("undoWhat").textContent = last ? describe(last) : "";
+    const log = $("log");
+    log.innerHTML = "";
+    if (!S.history.length) log.innerHTML = '<li class="empty">No points yet</li>';
+    S.history.slice().reverse().forEach((h) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="dot"></span><span class="t num"></span><span class="d"></span>`;
+      li.querySelector(".dot").style.background = h.team ? "var(--away)" : "var(--home)";
+      li.querySelector(".t").textContent = periodName(h.period) + " " + h.clock;
+      li.querySelector(".d").textContent = describe(h);
+      log.appendChild(li);
+    });
+  }
+
+  function tick() {
+    const ms = timeLeft();
+    const txt = fmt(ms);
+    if (txt !== lastShown) { $("clock").textContent = txt; lastShown = txt; }
+    if (S.startedAt != null && ms <= 0) {
+      S.remaining = 0; S.startedAt = null; save();
+      buzzer(); toast("End of " + periodName(S.period)); render();
+    }
+  }
+  setInterval(tick, 100);
+
+  // ---------- period ----------
+  function setPeriod(p) {
+    if (p < 1) return;
+    stop();
+    S.period = p;
+    S.remaining = (p > S.per ? Math.min(S.len, 3) : S.len) * 60000; // OT: 3 min (or shorter period)
+    save(); render();
+  }
+
+  // ---------- buzzer + wake lock ----------
+  let ac;
+  function unlockAudio() {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch {}
+  }
+  function buzzer() {
+    if (!S.buzz || !ac) return;
+    try {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sawtooth"; o.frequency.value = 220;
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.5, ac.currentTime + 0.02);
+      g.gain.setValueAtTime(0.5, ac.currentTime + 1.2);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1.4);
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 1.5);
+    } catch {}
+  }
+  let lock = null;
+  async function wake(on) {
+    try {
+      if (on && "wakeLock" in navigator && !lock) {
+        lock = await navigator.wakeLock.request("screen");
+        lock.addEventListener("release", () => (lock = null));
+      }
+    } catch {}
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { wake(true); render(); } });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  // ---------- modals ----------
+  const open = (id) => $(id).classList.add("open");
+  const close = (el) => el.closest(".modal").classList.remove("open");
+  document.querySelectorAll(".modal").forEach((m) => {
+    m.addEventListener("click", (e) => { if (e.target === m || e.target.hasAttribute("data-close")) m.classList.remove("open"); });
+  });
+
+  // Set clock
+  let setM = 0, setS = 0;
+  const showSet = () => { $("setMin").textContent = setM; $("setSec").textContent = String(setS).padStart(2, "0"); };
+  $("clock").addEventListener("click", () => {
+    if (S.startedAt != null) { toast("Stop the clock to change the time"); return; }
+    const s = Math.ceil(S.remaining / 1000); setM = Math.floor(s / 60); setS = s % 60; showSet(); open("clockModal");
+  });
+  $("clockModal").addEventListener("click", (e) => {
+    const st = e.target.dataset.step; if (!st) return;
+    if (st === "m+") setM = Math.min(99, setM + 1);
+    if (st === "m-") setM = Math.max(0, setM - 1);
+    if (st === "s+") { setS += 1; if (setS > 59) { setS = 0; setM = Math.min(99, setM + 1); } }
+    if (st === "s-") { setS -= 1; if (setS < 0) { if (setM > 0) { setS = 59; setM--; } else setS = 0; } }
+    showSet();
+  });
+  $("clockSave").addEventListener("click", (e) => { S.remaining = (setM * 60 + setS) * 1000; save(); render(); close(e.target); });
+  $("clockFull").addEventListener("click", (e) => { setPeriod(S.period); close(e.target); });
+
+  // Rename
+  let renaming = 0;
+  document.querySelectorAll("[data-rename]").forEach((b) => b.addEventListener("click", () => {
+    renaming = +b.dataset.rename; $("nameInput").value = S.names[renaming]; open("nameModal");
+    setTimeout(() => $("nameInput").select(), 50);
+  }));
+  const saveName = () => {
+    const v = $("nameInput").value.trim(); if (v) S.names[renaming] = v;
+    save(); render(); $("nameModal").classList.remove("open"); $("nameInput").blur();
+  };
+  $("nameSave").addEventListener("click", saveName);
+  $("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") saveName(); });
+
+  // Game menu
+  const showCfg = () => { $("cfgLen").textContent = S.len; $("cfgPer").textContent = S.per; $("cfgBuzz").textContent = S.buzz ? "On" : "Off"; };
+  $("menuBtn").addEventListener("click", () => { showCfg(); open("menuModal"); });
+  $("menuModal").addEventListener("click", (e) => {
+    const c = e.target.dataset.cfg; if (!c) return;
+    const running = S.startedAt != null;
+    if (c === "len+") S.len = Math.min(20, S.len + 1);
+    if (c === "len-") S.len = Math.max(1, S.len - 1);
+    if (c === "per+") S.per = Math.min(4, S.per + 1);
+    if (c === "per-") S.per = Math.max(1, S.per - 1);
+    // If the clock hasn't been touched this period, follow the new length
+    if (c.startsWith("len") && !running && !S.history.length && S.period === 1) S.remaining = S.len * 60000;
+    save(); showCfg(); render();
+  });
+  $("cfgBuzz").addEventListener("click", () => { S.buzz = !S.buzz; unlockAudio(); save(); showCfg(); });
+  $("newGame").addEventListener("click", (e) => {
+    if (!confirm("Start a new game? Scores, clock and log will be cleared.")) return;
+    S = fresh(S); save(); render(); close(e.target); toast("New game");
+  });
+
+  // ---------- main controls ----------
+  $("startStop").addEventListener("click", () => (S.startedAt == null ? start() : stop()));
+  $("undo").addEventListener("click", undo);
+  $("prevPeriod").addEventListener("click", () => {
+    if (S.startedAt != null) { toast("Stop the clock first"); return; }
+    setPeriod(S.period - 1);
+  });
+  $("nextPeriod").addEventListener("click", () => {
+    if (S.startedAt != null) { toast("Stop the clock first"); return; }
+    setPeriod(S.period + 1);
+  });
+  document.querySelectorAll("[data-pts]").forEach((b) =>
+    b.addEventListener("click", () => score(+b.dataset.team, +b.dataset.pts)));
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+  render();
+})();
+</script>
+</body>
+</html>
